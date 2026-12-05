@@ -147,11 +147,65 @@ with f_col2:
     s_num = interest_series.dropna()
     if not s_num.empty and s_num.min() != s_num.max():
         min_v, max_v = float(s_num.min()), float(s_num.max())
+        is_int_like = (s_num % 1 == 0).all()
+        step_v = 1.0 if is_int_like else float((max_v - min_v) / 100.0) or 0.01
+        fmt_v = "%.0f" if is_int_like else "%.2f"
+
+        min_key = f"crit2_min_{col_interest}"
+        max_key = f"crit2_max_{col_interest}"
+        slider_key = f"crit2_slider_{col_interest}"
+
+        if min_key not in st.session_state or st.session_state[min_key] < min_v or st.session_state[min_key] > max_v:
+            st.session_state[min_key] = min_v
+        if max_key not in st.session_state or st.session_state[max_key] < min_v or st.session_state[max_key] > max_v:
+            st.session_state[max_key] = max_v
+        if slider_key not in st.session_state:
+            st.session_state[slider_key] = (st.session_state[min_key], st.session_state[max_key])
+
+        def _sync_from_inputs():
+            lo = min(float(st.session_state[min_key]), float(st.session_state[max_key]))
+            hi = max(float(st.session_state[min_key]), float(st.session_state[max_key]))
+            st.session_state[min_key] = lo
+            st.session_state[max_key] = hi
+            st.session_state[slider_key] = (lo, hi)
+
+        def _sync_from_slider():
+            lo, hi = st.session_state[slider_key]
+            st.session_state[min_key] = float(lo)
+            st.session_state[max_key] = float(hi)
+
+        st.markdown(f"**Criterion 2: {col_interest} Range**")
+        num_c1, num_c2 = st.columns(2)
+        with num_c1:
+            st.number_input(
+                "Min",
+                min_value=min_v,
+                max_value=max_v,
+                step=step_v,
+                format=fmt_v,
+                key=min_key,
+                on_change=_sync_from_inputs,
+            )
+        with num_c2:
+            st.number_input(
+                "Max",
+                min_value=min_v,
+                max_value=max_v,
+                step=step_v,
+                format=fmt_v,
+                key=max_key,
+                on_change=_sync_from_inputs,
+            )
+
         rng = st.slider(
-            f"Criterion 2: {col_interest} Range",
+            f"{col_interest} Slider",
             min_value=min_v,
             max_value=max_v,
-            value=(min_v, max_v),
+            step=step_v,
+            format=fmt_v,
+            key=slider_key,
+            label_visibility="collapsed",
+            on_change=_sync_from_slider,
         )
         filtered_df = filtered_df[interest_series.between(rng[0], rng[1], inclusive="both")]
     else:
